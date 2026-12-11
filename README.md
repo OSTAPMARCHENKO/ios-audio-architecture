@@ -24,6 +24,6 @@ flowchart TD
 | **3** | Як перевірити логіку без плеєра, мережі й UI? | [Тестування](docs/testing.md) |
 | **4** | З чого почати розробку і коли переглянути рішення? | [Порядок роботи](docs/roadmap.md) · [Мої рішення](docs/decisions.md) |
 
-Коли потрібні деталі, відкриваю [моделі й API](docs/data-contracts.md), [нотатки про екрани](docs/product.md) або [дошку з відео з таймкодами](docs/interview-board.md).
+Коли потрібні деталі, відкриваю [моделі й API](docs/data-contracts.md) або [нотатки про екрани](docs/product.md).
 
 Цю структуру я взяв за основу з пробної співбесіди про Spotify-подібний застосунок. [Відео Andrey Tech](https://www.youtube.com/watch?v=7To_oZqqWis)
