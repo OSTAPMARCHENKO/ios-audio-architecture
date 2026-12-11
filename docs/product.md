@@ -1,15 +1,15 @@
-# Three screens for the first version
+# Screen behavior
 
-The first path I want to build is simple: open the library, choose a collection, play something, and control it from the player. I use this path to check what happens on a weak connection and offline. Search, recommendations, billing, and playlist editing can wait.
+The first version covers the path from opening the library to playing and controlling an item. The same path should work on a weak connection and with downloaded audio offline. Search, recommendations, billing, and playlist editing can be added separately.
 
-| Screen | What I show | What I do in edge cases |
+| Screen | Main actions | Empty, offline, and error states |
 | --- | --- | --- |
-| **Library** | The first screen. I list collections by date added or last played. | I show cached data right away. I put page loading errors at the end of the list. If there's no data, I distinguish an empty library from a failed request with a retry. |
-| **Collection** | Artwork, title, and entries for a collection ID. Play starts at the first entry. Tapping a row starts at that entry. | I disable Play for an empty collection. Offline, I mark what can play. If the collection was deleted, I offer a way back. |
-| **Now Playing** | Title, artwork, time, progress, and controls. It opens from a collection or the mini player. | I show buffering, pause, and errors. At the end of the queue, I keep the current item visible and offer to play it again. |
+| **Library** | Browse collections by date added or last played. Open a collection. | Show cached rows immediately. A paging error appears below existing rows. An empty library and a failed first request have distinct states, with Retry for the failed request. |
+| **Collection** | Show artwork, title, and entries. Play starts at the first entry. Tapping a row starts at that occurrence. | Disable Play when empty. Mark playable items offline. If the collection was deleted, provide a route back to the library. |
+| **Now Playing** | Show the current item, artwork, time, progress, and playback controls. Open from a collection or the mini player. | Show buffering, pause, or failure. At the end of the queue, keep the last item visible and offer Replay. |
 
-I start music at zero in a new session. I resume unfinished episodes from their saved position. I start with Shuffle for music only. When the same track is in two playlists, I update the last played time for the playlist it came from, once the audio engine confirms it started.
+Music starts at zero in a new session. Unfinished episodes resume at their saved position. The initial shuffle behavior applies to music. Once audio starts, Catalog updates the last-played time for the collection that launched the session.
 
-Playback keeps the queue when I move between screens. If I need it to survive a full app restart, I save the current entry, position, and queue context. I treat that as a separate requirement from playing while the app is in the background.
+The queue survives navigation because Playback outlives the screens. Restoring a session after a full restart also requires saving its entry, position, and queue context. Continuing audio in the background is a separate device behavior.
 
-[Modules behind these screens](architecture.md)
+[Playback ownership](modules/playback.md) · [Library and player flows](flows.md)

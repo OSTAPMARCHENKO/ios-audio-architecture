@@ -1,8 +1,8 @@
-# How it works, step by step
+# Library and playback flows
 
-I trace the usual path first: open the library, choose a track, hear audio. Then I look at how Playback finds a source, what happens when playback stalls, and how a file becomes available offline.
+The library opens from local metadata. Selecting an entry starts a playback session. Source resolution, buffering, and offline transfers each have their own flow.
 
-## 1. I open the library
+## 1. Open the library
 
 ```mermaid
 sequenceDiagram
@@ -27,9 +27,9 @@ sequenceDiagram
     end
 ```
 
-The cache and fresh data reach the screen through the same database query. When I change the sort order, I start a new query and ignore responses from the old one. If a page request is already in flight, I reuse it instead of fetching the same cursor twice.
+The screen receives cached and refreshed rows through the same database query. A sort change starts a fresh query. Catalog ignores old responses and reuses any pending request for the same query and cursor.
 
-## 2. I press Play
+## 2. Play a collection entry
 
 ```mermaid
 sequenceDiagram
@@ -50,9 +50,9 @@ sequenceDiagram
     P-->>UI: Publish playback state
 ```
 
-I start a music track at zero in a new session. For an episode, I can use the saved position. Now Playing and the mini player observe the same session. Playback owns changes to the queue, source, and requested position.
+The Play command identifies the collection and entry. In a new session, a music track starts at zero. An unfinished episode can resume from the progress store. The mini player and Now Playing observe the same session.
 
-## 3. I choose an audio source
+## 3. Resolve an audio source
 
 ```mermaid
 flowchart TD
@@ -68,9 +68,9 @@ flowchart TD
     class E problem
 ```
 
-I check the local copy first so saved audio can play in airplane mode. If the HLS URL expires, I request a fresh one. Before applying it, I check that it still belongs to the active playback request and use the current position to resume. I limit retries for temporary failures and report access denied separately.
+A usable download works in airplane mode. If a stream URL expires, Playback requests a new one and resumes from the current position only if the attempt is still active. Temporary failures have a limited retry count. Access denial produces a separate error.
 
-## 4. The player runs out of buffered audio
+## 4. Handle buffering
 
 ```mermaid
 flowchart TD
@@ -85,11 +85,11 @@ flowchart TD
     class E problem
 ```
 
-I keep the user's intent separate from the engine's state. If I press Pause during buffering, the player stays paused when the data arrives. At the end of a track, I move to the next entry. If I've only reached the end of a loaded page, I extend the queue. I report the end of the queue once there are no more entries.
+Playback tracks play intent separately from the engine's buffer state. A Pause command during buffering remains in effect when data returns.
 
-To shuffle a large collection, I need all the entry IDs or an order from the server. Shuffling just the loaded page would limit the shuffle to that page.
+At the end of an item, Playback advances the queue. At the end of a loaded page, it checks the continuation cursor before declaring the queue finished. To shuffle a full collection, the queue needs all entry IDs or a shuffled order from the server.
 
-## 5. I save audio for offline listening
+## 5. Save audio offline
 
 ```mermaid
 flowchart TD
@@ -104,6 +104,6 @@ flowchart TD
     class E problem
 ```
 
-On restart, I check the index against the files and active tasks. I give the temporary cache its own limit so clearing it keeps files that I explicitly downloaded. When I delete a download, I remove the file and update the availability record.
+After a restart, Downloads checks the index against files and active tasks. Clearing the temporary cache preserves explicit downloads. Removing a saved item also updates its availability record.
 
-I check these transitions in [module and integration tests](testing.md).
+[Tests for these transitions](testing.md)

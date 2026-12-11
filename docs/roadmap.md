@@ -1,17 +1,13 @@
-# The order I build in
+# Build order
 
-I test the important rules in isolation first. Then I connect the modules and add the parts that depend on the network, files, and iOS.
-
-| Step | What I build | How I tell it works |
+| Step | Scope | Acceptance check |
 | --- | --- | --- |
-| **1. Playback** | Commands, queue, state, and the engine interface. | With a fake engine, I can check play, pause, seek, skip, and late responses. |
-| **2. Catalog** | Local data, sorting, pagination, and an API adapter. | The cache appears immediately. Fresh data arrives through the database. Changing the sort order doesn't mix pages. |
-| **3. Real playback** | Wire the modules and screens together, add AVPlayer and HLS. | Play from a collection and Pause from the player control the same session. The UI shows the right state on a weak connection. |
-| **4. Offline listening and progress** | Downloads, file availability, and saved episode positions. | After restarting in airplane mode, I can play a saved episode from the right position. |
-| **5. Later features** | Background controls, search, editing, or sync as needed. | Each new behavior has an owner, an interface, and a check where the modules meet. |
+| **1. Playback rules** | Define commands, queue state, play intent, and engine events. For podcasts, include resume behavior. | A fake engine covers play, pause, seek, skip, and late responses. |
+| **2. Catalog** | Add local metadata, sorting, pagination, and the API client. | Cached rows appear immediately. Refresh updates the observed list. A sort change keeps pages from different queries separate. |
+| **3. End-to-end playback** | Connect the modules and screens at launch. Add the AVPlayer adapter and HLS source. | Play in a collection and Pause in Now Playing affect the same session. Buffering appears on a weak connection. |
+| **4. Offline listening and progress** | Add downloads, file validation, and a persistent episode progress store. | After a restart in airplane mode, a saved episode plays from its stored position. |
+| **5. Extensions** | Add background controls, search, editing, or sync when the product needs them. | Each new behavior has a state owner, a public interface, and a test at the affected boundary. |
 
-For a podcast app, I decide how to resume an episode in the first step. If the first release promises offline or background playback, I check it on a device before release.
+Offline and background playback need device checks before a release that includes them. Performance measurements include time to first sound, buffering, and playback start failures. Peak concurrent streams and bitrate are separate inputs for backend capacity estimates.
 
-When it is time to optimize, I measure time to first sound, buffering, and playback start failures. I use those measurements to set network and cache limits. For backend capacity, I estimate peak concurrent streams and bitrate separately.
-
-[Checks I use at each step](testing.md)
+[Module, integration, and device checks](testing.md)
