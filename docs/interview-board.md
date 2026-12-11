@@ -1,6 +1,6 @@
 # Дошка зі співбесіди про Spotify
 
-Реконструкція за кадрами Excalidraw та стенограмою. Назви блоків нижче відповідають дошці, а розкладка Mermaid адаптована для читання. Поведінка для майбутнього застосунку описана в [архітектурі шаблону](architecture.md).
+Залишив собі таймкоди й назви блоків з Excalidraw. Так можу повернутися до конкретного моменту співбесіди й звірити його зі своїми [рішеннями по модулях](architecture.md).
 
 | Кадр | Що видно на дошці |
 | --- | --- |
@@ -33,9 +33,11 @@
 
 PlayableItem описує сам трек або епізод. PlayableAsset містить ID та інформацію, потрібну для запуску. У нижній частині дошки кандидат окремо ескізує маніфест HLS, варіанти якості та URL сегментів. Схему видачі маніфестів він обговорює концептуально. Для власної реалізації слід уточнити її окремо. [07:36](https://www.youtube.com/watch?v=7To_oZqqWis&t=456s) · [24:26](https://www.youtube.com/watch?v=7To_oZqqWis&t=1466s)
 
-## High Level Design
+## Як читати основну дошку
 
-Дошка має три колонки: **Presentation**, **Biz Logic**, **Data Layer**. Біля View стоїть **Navigator**. У гілках каталогу різні репозиторії працюють із кількома спільними сховищами. Для локальної бази GRDB на дошці вказано **SSOT**, тобто єдине джерело метаданих для UI. [31:00](https://www.youtube.com/watch?v=7To_oZqqWis&t=1860s) · [44:30](https://www.youtube.com/watch?v=7To_oZqqWis&t=2670s)
+На дошці три колонки: **Presentation**, **Biz Logic**, **Data Layer**. Я читаю їх окремими гілками. Біля екранів стоїть Navigator. Позначка **SSOT** на LocalDB означає, що UI бере метадані з одного джерела. [31:00](https://www.youtube.com/watch?v=7To_oZqqWis&t=1860s) · [44:30](https://www.youtube.com/watch?v=7To_oZqqWis&t=2670s)
+
+### 1. Каталог і локальні дані
 
 ```mermaid
 flowchart TD
@@ -55,9 +57,13 @@ flowchart TD
     LR --> API["API Client"]
     API --> G["API Gateway"]
     G --> S["API Servers"]
+    classDef main fill:#dbeafe,stroke:#2563eb,color:#172554
+    class LR,CR,DB main
 ```
 
 Пунктир біля Navigator показує його роль у навігації. Гілка API Client → Gateway → Servers підписана окремо від локальної бази. Потік Library при запуску кандидат пізніше описує словами: підписка на локальний запит, відображення кешу, мережевий refresh, запис у базу і нова подія для ViewModel. [44:41](https://www.youtube.com/watch?v=7To_oZqqWis&t=2681s)
+
+### 2. Спільний плеєр
 
 ```mermaid
 flowchart TD
@@ -74,9 +80,13 @@ flowchart TD
     R --> D["DownloadStore"]
     R --> M["MediaAPIClient"]
     M --> H["HLS CDN"]
+    classDef main fill:#dbeafe,stroke:#2563eb,color:#172554
+    class P,Q,R main
 ```
 
 Гілка від CollectionDetailViewModel дає почати відтворення на екрані колекції. Той самий PlayerService обслуговує PlayerViewModel. PlayerEngine обгортає AVPlayer. PlayableItem Repo з’являється після того, як кандидат проходить від першої дії до реального медіаресурсу і помічає потребу отримувати метадані треку локально або з API. [43:15](https://www.youtube.com/watch?v=7To_oZqqWis&t=2595s) · [56:25](https://www.youtube.com/watch?v=7To_oZqqWis&t=3385s)
+
+### 3. Завантаження й файловий кеш
 
 ```mermaid
 flowchart TD
@@ -85,10 +95,12 @@ flowchart TD
     DS --> PIN["LocalFileStore для явних завантажень"]
     DS --> CACHE["LocalFileStore для нещодавнього аудіо"]
     R["PlaybackAssetResolver"] --> D
+    classDef main fill:#dbeafe,stroke:#2563eb,color:#172554
+    class DS,D main
 ```
 
 На дошці видно спільний індекс DownloadStore й два блоки LocalFileStore. В інтерв’ю спочатку обговорюють LRU, потім відділяють явні завантаження від тимчасового кешу, бо користувач очікує знайти завантажене аудіо без мережі. Озвучені обсяги є прикладами для дискусії. [38:18](https://www.youtube.com/watch?v=7To_oZqqWis&t=2298s) · [40:15](https://www.youtube.com/watch?v=7To_oZqqWis&t=2415s)
 
-## Як це пов’язано з шаблоном
+## Що переношу у свій варіант
 
-Схеми в [flows.md](flows.md) переводять усні walkthrough у діаграми послідовності й додають правила для помилок і буферизації. Діаграма станів, деталізований сценарій завантаження, мініплеєр як точка навігації, запропоновані маршрути API та журнал рішень належать до проєктної документації цього репозиторію. Щоб звірити структуру саме з інтерв’ю, починайте з кадрів вище.
+Залишаю окремі ролі каталогу, спільного плеєра й завантажень. Відео показує, як ці блоки знайшли під час розбору реальних дій. Мої [схеми взаємодії](flows.md) переводять цей розбір у кроки. У них я окремо записав, що роблю при помилках, буферизації та скасуванні завантаження.
