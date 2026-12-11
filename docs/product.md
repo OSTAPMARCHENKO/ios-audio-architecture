@@ -1,15 +1,15 @@
-# Три екрани для першої версії
+# Three screens for the first version
 
-Мій перший сценарій: відкрити бібліотеку, вибрати колекцію, запустити аудіо й керувати ним у плеєрі. На цьому шляху перевіряю архітектуру під час слабкої мережі й без неї. Пошук, рекомендації, оплата та редагування плейлистів можуть почекати.
+The first path I want to build is simple: open the library, choose a collection, play something, and control it from the player. I use this path to check what happens on a weak connection and offline. Search, recommendations, billing, and playlist editing can wait.
 
-| Екран | Що показую | Що роблю в особливих випадках |
+| Screen | What I show | What I do in edge cases |
 | --- | --- | --- |
-| **Library** | Відкриваю на старті. Показую колекції за датою додавання або останнім прослуховуванням. | Кеш показую одразу. Помилку наступної сторінки ставлю в кінці списку. Без даних показую порожній стан або можливість повторити запит. |
-| **Collection** | Показую обкладинку, назву й список за ID колекції. Play починає з першого елемента, натискання рядка — з вибраного. | Якщо список порожній, вимикаю Play. Без мережі позначаю елементи, які можна слухати. Якщо колекцію видалено, даю повернутися. |
-| **Now Playing** | Показую назву, обкладинку, час, прогрес і керування. Відкриваю з колекції або мініплеєра. | Показую буферизацію, паузу й помилку. Після кінця черги залишаю поточний елемент і можливість запустити його знову. |
+| **Library** | The first screen. I list collections by date added or last played. | I show cached data right away. I put page loading errors at the end of the list. If there's no data, I distinguish an empty library from a failed request with a retry. |
+| **Collection** | Artwork, title, and entries for a collection ID. Play starts at the first entry. Tapping a row starts at that entry. | I disable Play for an empty collection. Offline, I mark what can play. If the collection was deleted, I offer a way back. |
+| **Now Playing** | Title, artwork, time, progress, and controls. It opens from a collection or the mini player. | I show buffering, pause, and errors. At the end of the queue, I keep the current item visible and offer to play it again. |
 
-Трек у новій сесії починаю з нуля. Незавершений епізод підхоплюю зі збереженої позиції. Shuffle поки додаю тільки для музики. Якщо трек є у двох плейлистах, змінюю час останнього прослуховування тільки в тому, з якого його запустили. Роблю це після фактичного старту звуку.
+I start music at zero in a new session. I resume unfinished episodes from their saved position. I start with Shuffle for music only. When the same track is in two playlists, I update the last played time for the playlist it came from, once the audio engine confirms it started.
 
-При переході на інший екран черга зберігається в Playback. Якщо треба відновити її після повного закриття застосунку, зберігаю елемент, час і контекст черги. Це окрема вимога від фонового відтворення.
+Playback keeps the queue when I move between screens. If I need it to survive a full app restart, I save the current entry, position, and queue context. I treat that as a separate requirement from playing while the app is in the background.
 
-[Модулі, які забезпечують ці сценарії](architecture.md)
+[Modules behind these screens](architecture.md)

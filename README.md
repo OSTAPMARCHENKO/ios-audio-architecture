@@ -1,29 +1,29 @@
 # iOS Audio Architecture
 
-Мої нотатки для наступного застосунку з музикою або подкастами. Починаю з трьох модулів: **Catalog** знає, що є в бібліотеці, **Playback** знає, що зараз грає, а **Downloads** знає, що доступне без мережі. Так я можу міняти й тестувати кожну частину окремо.
+My notes for building an iOS music or podcast app. I start with three modules: **Catalog** knows what's in the library, **Playback** knows what's playing, and **Downloads** knows what's available offline. I can change and test each one on its own.
 
-Коли натискаю Play, дані йдуть так.
+Here's how data moves when I press Play.
 
 ```mermaid
 flowchart TD
-    UI["Екран"] -->|"Play з ID елемента"| P["Playback · сесія й черга"]
-    C["Catalog · склад колекції"] -->|"Дає елементи черги"| P
-    D["Downloads · готові файли"] -->|"Дає доступний локальний файл"| P
-    P -->|"Передає джерело"| E["Аудіорушій"]
-    P -->|"Повертає стан"| UI
+    UI["Screen"] -->|"Play a collection entry"| P["Playback · session and queue"]
+    C["Catalog · collection contents"] -->|"Provides queue entries"| P
+    D["Downloads · saved audio"] -->|"Provides a local file if available"| P
+    P -->|"Passes the audio source"| E["Audio engine"]
+    P -->|"Publishes playback state"| UI
     classDef module fill:#dbeafe,stroke:#2563eb,color:#172554
     class C,P,D module
 ```
 
-## У якому порядку я це читаю
+## Where I start
 
-| Крок | Що хочу зрозуміти | Де дивлюся |
+| Step | What I want to figure out | Where I look |
 | --- | --- | --- |
-| **1** | Хто за що відповідає і як з’єднати модулі? | [Архітектура](docs/architecture.md) |
-| **2** | Що відбувається від натискання Play до першого звуку? | [Сценарії крок за кроком](docs/flows.md) |
-| **3** | Як перевірити логіку без плеєра, мережі й UI? | [Тестування](docs/testing.md) |
-| **4** | З чого почати розробку і коли переглянути рішення? | [Порядок роботи](docs/roadmap.md) · [Мої рішення](docs/decisions.md) |
+| **1** | Who owns what, and how do I connect the modules? | [Architecture](docs/architecture.md) |
+| **2** | What happens between tapping Play and hearing the first sound? | [Flows, step by step](docs/flows.md) |
+| **3** | How do I test the rules without the audio engine, network, or UI? | [Testing](docs/testing.md) |
+| **4** | What do I build first, and when do I revisit a decision? | [Build order](docs/roadmap.md) · [My decisions](docs/decisions.md) |
 
-Коли потрібні деталі, відкриваю [моделі й API](docs/data-contracts.md) або [нотатки про екрани](docs/product.md).
+For details, I keep [data models and API notes](docs/data-contracts.md) and [notes on the three screens](docs/product.md).
 
-Цю структуру я взяв за основу з пробної співбесіди про Spotify-подібний застосунок. [Відео Andrey Tech](https://www.youtube.com/watch?v=7To_oZqqWis)
+I based these notes on a mock interview about designing an iOS app like Spotify. [Andrey Tech's video](https://www.youtube.com/watch?v=7To_oZqqWis)

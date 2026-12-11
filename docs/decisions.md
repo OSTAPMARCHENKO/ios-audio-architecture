@@ -1,16 +1,16 @@
-# Мої архітектурні рішення
+# My architecture decisions
 
-Це моя стартова версія. Для нового продукту звіряю ці рішення з його вимогами.
+These are my starting choices. I revisit them when a specific app needs something different.
 
-| Що роблю | Чому | Коли перегляну |
+| What I do | Why | When I revisit it |
 | --- | --- | --- |
-| **ADR-001. Одна сесія на застосунок** | Кнопка Play у колекції, мініплеєр і Now Playing керують однією чергою. | Якщо знадобиться окреме відтворення прев’ю або друга незалежна сесія. |
-| **ADR-002. Читаю метадані з локальної бази** | Бібліотека відкривається з кешу, а оновлення приходить через той самий запит до бази. | Якщо для прототипу кеш зайвий, почну з простішої реалізації того самого контракту. |
-| **ADR-003. Зберігаю ID треку окремо від URL** | ID довгоживучий, а URL може прострочитися. | Якщо додатковий запит сильно затримує перший звук, виміряю, чи допоможе завчасний запит URL. |
-| **ADR-004. Тримаю явні завантаження окремо від кешу** | Якщо людина завантажила епізод перед поїздкою, звичайне очищення кешу не має його прибрати. | Якщо є обмеження прав на offline або окремий ліміт для завантажень. |
-| **ADR-005. Передаю колекцію разом із Play** | Той самий трек може бути у двох плейлистах. Черга й останнє прослуховування залежать від того, звідки його запустили. | Коли додам пряме посилання на трек, вирішу, як сформувати чергу без колекції. |
-| **ADR-006. Підставляю залежності в App Composition** | Можу побачити, що використовує модуль, і підмінити рушій, мережу або сховище в тесті. | Якщо новий адаптер додає код, але не захищає межу й не спрощує перевірку, залишу пряміший контракт. |
-| **ADR-007. Даю кожному стану одного власника** | Наприклад, екрани читають одну чергу, а змінює її Playback. Менше місць, де можуть розійтися дані. | Якщо два стани доведеться оновлювати разом, визначу, хто володіє цією операцією. |
-| **ADR-008. Починаю з логічних модулів** | Межі й тести можна визначити до поділу на окремі Swift targets. | Винесу модуль, коли треба обмежити імпорти компілятором, збирати окремо або повторно використати. |
+| **ADR-001. Keep one playback session per app** | The collection, mini player, and Now Playing control the same queue. | If I need a separate preview player or a second independent session. |
+| **ADR-002. Read metadata from the local database** | The library opens from the cache, and fresh data comes through the same database query. | If the prototype can skip caching, I'll start with a simpler implementation of the same interface. |
+| **ADR-003. Keep the track ID separate from the URL** | The ID is stable, and the URL can expire. | If a second request delays the first sound, I'll measure whether fetching the URL ahead of time helps. |
+| **ADR-004. Keep downloads separate from the cache** | An episode saved for a trip should survive routine cache cleanup. | If there are offline licensing limits or I need a separate download quota. |
+| **ADR-005. Pass collection context with Play** | The same track can be in two playlists. The queue and last played time depend on where playback started. | When I add a direct link, I'll decide what queue to use without a collection. |
+| **ADR-006. Inject dependencies at launch** | I can see what a module uses and replace the engine, network, or store in tests. | If an adapter adds code without protecting a boundary or helping tests, I'll simplify the interface. |
+| **ADR-007. Give each piece of state one owner** | Screens read one queue, and Playback is the only module that changes it. | If two pieces of state must change together, I'll decide who owns that operation. |
+| **ADR-008. Start with logical modules** | I can define boundaries and tests before I split the app into Swift targets. | I'll move a module into its own target when I need enforced imports, a separate build, or reuse. |
 
-Для нового рішення записую, що змінилося, чому я вибрав цей варіант і за якої умови повернуся до нього. Коли замінюю попереднє рішення, додаю посилання на нове й оновлюю схему потоку, якого воно стосується.
+For a new decision, I record what changed, why I chose it, and what would make me revisit it. If I replace an earlier decision, I link to the new one and update the flow it affects.

@@ -1,50 +1,50 @@
-# Як я це тестую
+# How I test the architecture
 
-Починаю з правил, які мають працювати однаково в будь-якому UI. Модуль запускаю з фейками для зовнішніх залежностей. Стики перевіряю з реальними адаптерами там, де важливі HTTP, база або файли. На пристрої залишаю сценарії, які залежать від iOS, аудіовиходу й мережі.
+I start with rules that should work the same way in any UI. I run the module with fakes for its external dependencies. I use real adapters in integration tests where HTTP, database behavior, or files matter. I save the checks that depend on iOS, audio routes, or actual network conditions for a device.
 
-## 1. Правила всередині модулів
+## 1. Rules inside each module
 
-| Що тестую | Що підставляю | Що має статися |
+| What I test | What I substitute | What should happen |
 | --- | --- | --- |
-| **Playback** | Тестовий рушій, задані сторінки черги й позиції епізодів | Повтор треку в черзі не зникає. Епізод відновлюється з правильного часу. Пауза під час буферизації зберігається. |
-| **Вибір джерела** | Індекс завантажень і клієнт HLS з контрольованими відповідями | Готовий локальний файл грає без мережі. Пошкоджений файл дозволяє спробувати стримінг. Чинний запит відновлює позицію після поновлення URL. |
-| **Catalog** | Сховище в пам’яті й керовані відповіді API | Спочатку приходить кеш. Помилка його не стирає. Повтор запиту курсора не дублює рядки. Старе сортування не впливає на нове. |
-| **Downloads** | Підмінені завантажувач, файли й індекс | «Готово» з’являється після перевірки. Запізніле завершення не скасовує дію Cancel. Очищення кешу зберігає явні завантаження. |
-| **Presentation** | Джерела стану й команди модулів | Екран реагує на паузу, буферизацію та помилку. Seek надсилається після жесту для активного елемента. |
+| **Playback** | A fake engine, known queue pages, and saved episode positions | I can start at the second occurrence of a track. An episode resumes at the saved position. Pause survives buffering. |
+| **Source selection** | A download index and a playback API client with controlled responses | A ready download resolves without an API call. An unusable file falls back to streaming. A renewed URL resumes at the right position if the request is still current. |
+| **Catalog** | An in-memory store and controlled API responses | Cached data comes first and survives a failed refresh. Fetching the same page doesn't duplicate rows. A stale sort query can't change the new list. |
+| **Downloads** | A fake downloader, file store, and index | A download becomes ready after validation. A late completion can't undo Cancel. Clearing the cache keeps explicit downloads. |
+| **Presentation** | Module state streams and commands | The screen reflects pause, buffering, and failure. A seek is sent after a drag only if it's still for the same entry. |
 
-### Приклад, який хочу покрити першим
+### The first race condition I want to cover
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant T as Тест
+    participant T as Test
     participant P as Playback
-    participant S as Фейк джерела
-    participant E as Фейк рушія
-    T->>P: Запустити A
-    P->>S: Запросити джерело A
-    T->>P: Одразу запустити B
-    P->>S: Запросити джерело B
-    S-->>P: Спочатку повернути B
-    P->>E: Запустити B
-    S-->>P: Пізніше повернути A
-    P->>P: Відкинути застарілу відповідь
+    participant S as Fake source resolver
+    participant E as Fake audio engine
+    T->>P: Play A
+    P->>S: Resolve A
+    T->>P: Immediately play B
+    P->>S: Resolve B
+    S-->>P: Return B first
+    P->>E: Start B
+    S-->>P: Return A late
+    P->>P: Ignore the stale response
 ```
 
-Керую порядком відповідей напряму. Наприкінці перевіряю, що грає B, а A не потрапив у рушій. Такий тест працює без мережі, AVPlayer і таймерів.
+I control the order of responses directly. At the end, I check that B is active and that the engine was never told to start A. The test runs without the network, AVPlayer, or timers.
 
-## 2. Стики між модулями
+## 2. Where modules meet
 
-| Стик | Що запускаю | Що перевіряю |
+| Boundary | What I run | What I check |
 | --- | --- | --- |
-| **Catalog → SQLite** | Реальний адаптер із тимчасовою БД | Після однієї транзакції список і порядок входжень оновлюються разом. |
-| **Catalog → HTTP** | Клієнт і декодер з контрольованою відповіддю | Курсор, помилка й невідомий тип контенту дають погоджений результат. |
-| **Playback → Downloads** | Адаптер пошуку файлу й тимчасові файли | Видалений або пошкоджений файл перестає бути доступним. |
-| **Playback → Catalog** | Адаптер черги та обидва модулі з тестовими джерелами | Наступна сторінка приходить для потрібної колекції, порядок і ID входжень зберігаються. |
-| **App Composition** | Зібрані модулі з контрольованими адаптерами | Play з колекції й Pause з Now Playing керують однією сесією. Підтверджений старт оновлює саме ту колекцію, з якої запущено трек. |
+| **Catalog → SQLite** | The real adapter with a temporary database | One transaction updates collection entries and their order together. |
+| **Catalog → HTTP** | The client and decoder with controlled HTTP responses | The cursor, request failures, and unknown content types produce the expected results. |
+| **Playback → Downloads** | The file lookup adapter with temporary files | A deleted or corrupt file is no longer reported as usable. |
+| **Playback → Catalog** | The queue adapter and both modules with fake dependencies | The next page belongs to the right collection. It preserves order and entry IDs. |
+| **App Composition** | The assembled modules with controlled adapters | Play from a collection and Pause from Now Playing control one session. Confirmed playback updates the collection it started from. |
 
-## 3. Реальний пристрій
+## 3. On a device
 
-Проходжу один шлях через усі три екрани. Закриваю й відкриваю застосунок, вмикаю режим польоту та перевіряю завантажений епізод. Окремо перевіряю слабку мережу, дзвінок, навушники, lock screen і фоновий режим, якщо він входить у реліз.
+I go through the three screens once. I close and reopen the app, turn on airplane mode, and play a saved episode. I also check a weak connection, a phone call, headphone changes, the lock screen, and background playback if it's in scope.
 
-За цими перевірками розставляю етапи в [плані роботи](roadmap.md).
+I use these checks to decide the [build order](roadmap.md).

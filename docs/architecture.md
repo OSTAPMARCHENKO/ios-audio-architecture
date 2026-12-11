@@ -1,62 +1,60 @@
-# Як я ділю застосунок на модулі
+# How I split the app into modules
 
-Для кожного модуля записую три речі: який стан він змінює, що віддає назовні та які залежності йому потрібні. Якщо правила одного модуля можна перевірити без запуску іншого, межа працює.
+For each module, I write down what state it owns, what it exposes, and what it depends on. A boundary is useful when I can test the module's rules on their own.
 
-## 1. Хто за що відповідає
+## 1. Who owns what
 
-| Частина | Що я залишаю всередині | Що даю іншим |
+| Part | What I keep inside | What I expose |
 | --- | --- | --- |
-| **Catalog** | Бібліотеку, склад колекцій, курсори й правила оновлення кешу | Прочитати або спостерігати список, оновити його, отримати наступну сторінку |
-| **Playback** | Сесію, чергу, позицію, намір грати й правила вибору джерела | Запустити елемент, керувати відтворенням, спостерігати стан |
-| **Downloads** | Завдання, прогрес, індекс файлів, квоти й видалення | Завантажити, скасувати, видалити або перевірити, чи файл готовий |
-| **Presentation** | SwiftUI, ViewModel, навігацію й тимчасовий стан екрана | Дії користувача та відображення стану, який дають модулі |
-| **Адаптери** | Деталі AVPlayer, HTTP, SQLite і файлової системи | Реалізації контрактів, якими користуються модулі |
-| **App Composition** | Створення й з’єднання компонентів при запуску | Готові залежності для кожного модуля та екрана |
+| **Catalog** | The library, collection entries, cursors, and cache refresh rules | Read or observe a list, refresh it, and load the next page |
+| **Playback** | The session, queue, position, play intent, and source selection rules | Start an item, control playback, and observe playback state |
+| **Downloads** | Download tasks, progress, the file index, quotas, and deletion rules | Start, cancel, or delete a download and check whether the file is ready |
+| **Presentation** | SwiftUI, view models, navigation, and temporary screen state | User actions and views that display module state |
+| **Adapters** | AVPlayer, HTTP, SQLite, and file system details | Implementations of the interfaces each module needs |
+| **App Composition** | Creating and connecting components at launch | Configured dependencies for each module and screen |
 
-Збираю застосунок в одному місці. Там створюю один PlayerService і передаю його екранам, яким потрібні дії або стан плеєра. ViewModel живе разом зі своїм екраном. Черга й завантаження можуть працювати після його закриття.
+I wire the app in one place. I create a single PlayerService there and give the relevant screens access to its commands and state. A view model lives with its screen. The queue and downloads can outlive the screen.
 
-## 2. Як з’єдную модулі
+## 2. How I connect modules
 
-Наприклад, Playback потрібна наступна сторінка черги. У Playback описую вузький контракт «дати наступні входження». Окремий адаптер виконує цей запит через Catalog. Сам Playback отримує адаптер при запуску. У тесті на тому самому місці підставляю фейк зі сторінками, які хочу перевірити.
+When Playback needs the next page of the queue, it asks for entries through a small interface it owns. A queue adapter makes that request through Catalog. I give Playback the adapter at launch. In a test, I give it a fake that returns the pages I want to exercise.
 
 ```mermaid
 flowchart TD
-    P["Playback"] -->|"Потребує"| R["Контракт читання черги"]
-    A["Адаптер черги"] -.->|"Реалізує"| R
-    A -->|"Запитує сторінку"| C["Catalog"]
-    T["Фейк для тесту"] -.->|"Реалізує"| R
+    P["Playback"] -->|"Needs"| R["Queue reader interface"]
+    A["Queue adapter"] -.->|"Implements"| R
+    A -->|"Requests a page"| C["Catalog"]
+    T["Test fake"] -.->|"Implements"| R
     classDef module fill:#dbeafe,stroke:#2563eb,color:#172554
     classDef port fill:#fef3c7,stroke:#b45309,color:#451a03
     class P,C module
     class R port
 ```
 
-Той самий принцип використовую для аудіорушія, локальних файлів та API. У контракт кладу тільки потрібні дії й дані. AVPlayerItem залишається в адаптері AVFoundation, HTTP-моделі — біля клієнта API, SQL і записи бази — у сховищі. Через межі передаю ID, прості значення й події.
+I use the same approach for the audio engine, local files, and API calls. Each interface has just the actions and data its caller needs. AVPlayerItem stays in the AVFoundation adapter, HTTP response models stay with the API client, and SQL and database records stay in storage. I pass IDs, simple values, and events across module boundaries.
 
-Рішення, які мають залишитися в модулі:
+- **Catalog** decides when to refresh local data. The API adapter handles HTTP and decoding.
+- **Playback** decides what to play next and whether to retry. The engine reports when audio starts, pauses, buffers, or finishes.
+- **Downloads** decides which files are ready and when to clear the cache. Adapters handle files and network requests.
 
-- **Catalog** вирішує, коли оновлювати локальні дані. Адаптер API відповідає за HTTP і декодування.
-- **Playback** вирішує, що грати далі й чи повторювати запит. Рушій повідомляє, що фактично відбулося: старт, пауза, буферизація або завершення.
-- **Downloads** вирішує, які файли готові та коли прибирати кеш. Адаптери виконують файлові й мережеві операції.
+## 3. Who changes state
 
-## 3. Хто змінює стан
-
-| Стан | Власник | Моє правило |
+| State | Owner | My rule |
 | --- | --- | --- |
-| Метадані й порядок бібліотеки | **Catalog** | Записую зміни в локальну базу однією транзакцією. UI читає оновлений список через спостереження за запитом. |
-| Черга, вибраний елемент і намір грати | **Playback** | Обробляю зміни послідовно. Після очікування звіряю, чи команда досі актуальна. |
-| Фактичне відтворення і прогрес | **Аудіорушій** | Передаю події у Playback. Playback публікує один узгоджений стан для UI. |
-| Доступність локального файлу | **Downloads** | Ставлю статус «готово», коли файл перевірено. Після запуску звіряю індекс із файлами й завданнями. |
-| Час останнього прослуховування | **Catalog** | Оновлюю запис колекції після підтвердженого старту аудіо. Зв’язок з подією Playback збираю при запуску. |
-| Збережена позиція епізоду | **Сховище прогресу** | Playback визначає, коли її зберігати. Адаптер записує значення за ID епізоду. |
-| Повзунок під час перетягування | **Presentation** | Тримаю позицію жесту в UI. Після завершення передаю seek для поточного елемента. |
+| Library metadata and order | **Catalog** | I write a refresh in one transaction. The UI receives the updated list through the observed local query. |
+| Queue, selected entry, and play intent | **Playback** | I process state changes one at a time. After an asynchronous operation returns, I check that the request is still current. |
+| Actual playback and progress | **Audio engine** | The engine reports events to Playback. Playback publishes one consistent state to the UI. |
+| Local file availability | **Downloads** | I mark a file ready after validating it. At launch, I reconcile the index with the files and active tasks. |
+| Last played time for a collection | **Catalog** | I update the collection after Playback confirms that audio started. I wire that event at launch. |
+| Saved episode position | **Progress store** | Playback decides when to save. The adapter writes the value under the episode ID for the current user. |
+| Scrubber position during a drag | **Presentation** | I keep the draft position and its entry ID in the UI. When the drag ends, I send the seek only if that entry is still current. |
 
-Найпростіший приклад чіткої межі — швидке перемикання A → B → C. Старі запити скасовую. Якщо відповідь для A все одно приходить, перевіряю ID запиту перед зміною стану. Для двох seek на одному треку так само звіряю ID останньої команди. Зміни Playback серіалізую через actor або головний актор залежно від реалізації.
+I use rapid switching as a check on the boundary. If I select A, B, and then C, I cancel earlier requests and check the request ID before applying any late response. For two seeks on the same track, I check the seek command ID too. I serialize Playback state on an actor or the main actor, depending on the implementation.
 
-## 4. Як переношу це в Swift
+## 4. How I put this into Swift
 
-Починаю з логічних модулів із вузькими API та окремими тестами. Першим можу виділити **Playback** в окремий Swift target, якщо хочу контролювати імпорти компілятором або повторно використати його. Якщо залежності утворюють цикл, повертаюся до питання, хто володіє правилом. Контракт залишаю біля того, кому він потрібен. Адаптер, який знає обидва боки, підключаю під час складання застосунку.
+I start with logical modules, small interfaces, and separate tests. Playback is the first module I'd move into its own Swift target if I need the compiler to enforce import boundaries or want to reuse it. If dependencies form a cycle, I check who owns the rule. I keep the interface with the caller and wire the adapter that knows both sides at launch.
 
-Для подкастів, наприклад, я можу замінити локальне сховище прогресу на версію із синхронізацією. Playback і далі просить позицію за ID епізоду, вирішує, звідки почати, й передає команду рушію. Якщо синхронізація змінює правила конфліктів, фіксую це окремим [архітектурним рішенням](decisions.md).
+For a podcast app, I can swap the local progress store for one that syncs. Playback still asks for the position by episode ID, chooses where to start, and tells the engine what to do. If sync changes how I resolve conflicting progress, I record that in [my decisions](decisions.md).
 
-Далі дивлюся, як модулі працюють разом у [сценаріях крок за кроком](flows.md).
+Next I trace the [flows, step by step](flows.md).

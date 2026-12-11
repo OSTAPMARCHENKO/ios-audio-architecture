@@ -1,33 +1,35 @@
-# Моделі даних і контракти API
+# Data models and API notes
 
-Тут записав, які дані мені потрібні для [модулів](architecture.md) і що я очікую від свого бекенду.
+These are the values my [modules](architecture.md) need and the responses I expect from my backend.
 
-## Моделі
+## Models
 
-| Модель | Мінімальні поля | Відповідальність |
+| Model | Minimum fields | What I use it for |
 | --- | --- | --- |
-| **CollectionSummary** | ID, тип, назва, обкладинка, кількість елементів | Опис для бібліотеки та заголовка колекції |
-| **LibraryEntry** | ID користувача й колекції, дати додавання та останнього прослуховування | Стан конкретного користувача щодо колекції |
-| **CollectionEntry** | ID входження, ID колекції, ID аудіо, позиція | Порядок і можливість додати один трек до плейлиста двічі |
-| **PlayableItem** | ID, тип трек/епізод, назва, тривалість, автор, обкладинка | Стабільні метадані аудіо |
-| **PlaybackSource** | ID аудіо, локальний ресурс або URL маніфесту, строк дії за потреби | Джерело для конкретного запуску |
-| **PlaybackSession** | ID сесії, контекст колекції, поточне входження, позиція, черга, стан | Спільний стан для екранів |
-| **DownloadRecord** | ID аудіо, статус, локальний ресурс, розмір | Доступність явного завантаження |
-| **EpisodeProgress** | ID користувача, ID епізоду, позиція, дата оновлення, завершеність | Відновлення прослуховування |
+| **CollectionSummary** | ID, kind, title, artwork, item count | The library row and collection header |
+| **LibraryEntry** | User ID, collection ID, date added, last played time | A user's relationship to a collection |
+| **CollectionEntry** | Entry ID, collection ID, audio item ID, position | The order of a collection, including repeat entries for the same track |
+| **PlayableItem** | ID, track or episode, title, duration, creator, artwork | Audio metadata that can outlive a stream URL |
+| **PlaybackSource** | Audio item ID, local resource or manifest URL, optional expiry | The audio source for a playback attempt |
+| **PlaybackSession** | Session ID, collection context, current entry, position, queue, state | The shared state shown by the player UI |
+| **DownloadRecord** | Audio item ID, status, local resource, size | Whether a saved copy is available |
+| **EpisodeProgress** | User ID, episode ID, position, last updated time, completion | Where to resume a podcast episode |
 
-## Які запити мені потрібні
+For Play from a collection, I pass the collection ID and the **entry ID**. If the same track appears twice, the entry ID tells me which occurrence to start from. I use the audio item ID to resolve the file or stream.
 
-| Запит | Відповідь | Сценарій |
+## Requests I need
+
+| Request | Response | When I use it |
 | --- | --- | --- |
-| `GET /me/library?sort=&cursor=&limit=` | Сторінка записів бібліотеки з короткими описами, nextCursor | Бібліотека |
-| `GET /collections/{id}` | Опис і деталі колекції | Пряме відкриття або оновлення заголовка |
-| `GET /collections/{id}/items?cursor=&limit=` | Впорядковані входження з метаданими і nextCursor | Екран колекції й наповнення черги |
-| `GET /items/{id}` | Метадані треку або епізоду | Пряме посилання, якщо запису ще немає локально |
-| `GET /items/{id}/playback` | HLS URL і строк дії, якщо URL тимчасовий | Стримінг або поновлення доступу |
-| `PUT /me/episodes/{id}/progress` | Підтверджена позиція або версія запису | Синхронізація прогресу, якщо її додаю |
+| `GET /me/library?sort=&cursor=&limit=` | A page of library entries with summaries and `nextCursor` | Opening or scrolling the library |
+| `GET /collections/{id}` | Collection summary and details | Opening a collection directly or refreshing its header |
+| `GET /collections/{id}/items?cursor=&limit=` | Ordered entries with metadata and `nextCursor` | Loading a collection or extending the queue |
+| `GET /items/{id}` | Track or episode metadata | Opening a direct link when I have no local record |
+| `GET /items/{id}/playback` | HLS URL and an expiry if the URL is temporary | Streaming audio or renewing access |
+| `PUT /me/episodes/{id}/progress` | Accepted position or record version | Syncing progress if I add that feature |
 
-Бібліотеку сортую на сервері, бо тільки він бачить увесь список. Для однакових дат додаю другий ключ, наприклад ID. Для проходу по одній версії списку погоджую з бекендом версію вибірки або правило, за яким старий курсор перестає працювати. Якщо міняю сортування, скидаю курсор і відкидаю запізнілі відповіді старого запиту.
+I sort the library on the server because it has the whole list. I add a tie breaker such as an ID for items with the same timestamp. If paging needs a consistent snapshot, I agree on a version or cursor expiry rule with the backend. When the sort order changes, I discard the old cursor and ignore responses for that query.
 
-Права на контент, DRM і доступ до HLS-сегментів визначатиму за вимогами конкретного застосунку. Тут фіксую, які дані потрібні для відтворення.
+I work out content rights, DRM, and access to HLS segments when I know the needs of the app. Here I'm keeping track of the data that playback needs.
 
-[Подивитися, де ці запити й дані з’являються в сценаріях](flows.md)
+[Where these requests and values show up in the flows](flows.md)

@@ -1,106 +1,109 @@
-# Як усе працює крок за кроком
+# How it works, step by step
 
-Спочатку проходжу звичайний сценарій: відкрив бібліотеку, вибрав трек, почув звук. Потім перевіряю три розвилки: звідки взялося аудіо, що робить плеєр при перебої та як файл стає доступним offline.
+I trace the usual path first: open the library, choose a track, hear audio. Then I look at how Playback finds a source, what happens when playback stalls, and how a file becomes available offline.
 
-## 1. Відкриваю бібліотеку
+## 1. I open the library
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant UI as Екран
+    participant UI as Screen
     participant C as Catalog
-    participant DB as Локальна база
+    participant DB as Local database
     participant API as Catalog API
-    UI->>C: Підписатися на список і оновити
-    C->>DB: Спостерігати за запитом
-    DB-->>C: Збережений список
-    C-->>UI: Показати кеш
-    C->>API: Запросити першу сторінку
-    alt Дані прийшли
-        API-->>C: Сторінка й курсор
-        C->>DB: Записати зміни
-        DB-->>C: Оновлений список
-        C-->>UI: Показати нові дані
-    else Запит не вдався
-        API-->>C: Помилка
-        C-->>UI: Залишити кеш і дати повторити
+    UI->>C: Observe the list and refresh
+    C->>DB: Observe the local query
+    DB-->>C: Cached list, if available
+    C-->>UI: Show the cache or a loading state
+    C->>API: Request the first page
+    alt The request succeeds
+        API-->>C: Page and cursor
+        C->>DB: Write the changes
+        DB-->>C: Updated list
+        C-->>UI: Show the updated list
+    else The request fails
+        API-->>C: Error
+        C-->>UI: Keep cached items and offer a retry
     end
 ```
 
-Кеш і свіжі дані йдуть до екрана одним шляхом через базу. Коли змінюю сортування, запускаю нову вибірку. Старі відповіді відкидаю, а повторний запит того самого курсора об’єдную з поточним.
+The cache and fresh data reach the screen through the same database query. When I change the sort order, I start a new query and ignore responses from the old one. If a page request is already in flight, I reuse it instead of fetching the same cursor twice.
 
-## 2. Натискаю Play
+## 2. I press Play
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant UI as Екран
+    participant UI as Screen
     participant P as Playback
-    participant S as Джерело аудіо
-    participant E as Аудіорушій
-    UI->>P: Play з ID елемента й колекції
-    P->>P: Створити сесію і чергу
-    P->>S: Знайти аудіо
-    S-->>P: Файл або URL потоку
-    P->>E: Почати з потрібної позиції
-    E-->>P: Старт і прогрес
-    P-->>UI: Оновити стан відтворення
+    participant C as Queue reader
+    participant S as Source resolver
+    participant E as Audio engine
+    UI->>P: Play this collection entry
+    P->>C: Read entries starting at the selection
+    C-->>P: Queue entries and audio item IDs
+    P->>P: Set up the session and queue
+    P->>S: Resolve the audio item ID
+    S-->>P: Local file or stream URL
+    P->>E: Start at the chosen position
+    E-->>P: Started and progress events
+    P-->>UI: Publish playback state
 ```
 
-Музичний трек у новій сесії починаю з нуля. Для епізоду можу підставити збережену позицію. Now Playing і мініплеєр спостерігають за цією самою сесією. Оновлення черги, зміна джерела й позиції залишаються в Playback.
+I start a music track at zero in a new session. For an episode, I can use the saved position. Now Playing and the mini player observe the same session. Playback owns changes to the queue, source, and requested position.
 
-## 3. Вибираю джерело аудіо
+## 3. I choose an audio source
 
 ```mermaid
 flowchart TD
-    A["Playback просить джерело"] --> B{"Downloads має придатний файл?"}
-    B -->|"Так"| L["Взяти локальний файл"]
-    B -->|"Ні"| R["Запросити HLS URL"]
-    L --> P["Передати джерело рушію"]
-    R -->|"URL отримано"| P
-    R -->|"Помилка"| E["Показати причину й доступні дії"]
+    A["Playback needs a source"] --> B{"Is there a usable download?"}
+    B -->|"Yes"| L["Use the local file"]
+    B -->|"No"| R["Request an HLS URL"]
+    L --> P["Pass the source to the engine"]
+    R -->|"URL received"| P
+    R -->|"Request failed"| E["Report the error and available actions"]
     classDef ready fill:#dcfce7,stroke:#15803d,color:#14532d
     classDef problem fill:#fee2e2,stroke:#b91c1c,color:#450a0a
     class P ready
     class E problem
 ```
 
-Спочатку перевіряю локальну копію, щоб Play працював у режимі польоту. Якщо під час HLS-сесії URL прострочився, беру новий, перевіряю ID активного запиту й відновлюю позицію. Для тимчасових збоїв задаю ліміт повторів. Відмову в доступі показую як окрему помилку.
+I check the local copy first so saved audio can play in airplane mode. If the HLS URL expires, I request a fresh one. Before applying it, I check that it still belongs to the active playback request and use the current position to resume. I limit retries for temporary failures and report access denied separately.
 
-## 4. Плеєр чекає на дані
+## 4. The player runs out of buffered audio
 
 ```mermaid
 flowchart TD
-    B["Рушій повідомив про буферизацію"] --> A{"Дані знову доступні?"}
-    A -->|"Так"| I{"Є намір грати?"}
-    I -->|"Так"| P["Відновити відтворення"]
-    I -->|"Ні"| S["Залишитися на паузі"]
-    A -->|"Запит завершився помилкою"| E["Показати повтор або перехід далі"]
+    B["The engine reports buffering"] --> A{"Does audio arrive again?"}
+    A -->|"Yes"| I{"Does the user still want to play?"}
+    I -->|"Yes"| P["Resume playback"]
+    I -->|"No"| S["Stay paused"]
+    A -->|"Loading failed"| E["Offer retry or skip"]
     classDef ready fill:#dcfce7,stroke:#15803d,color:#14532d
     classDef problem fill:#fee2e2,stroke:#b91c1c,color:#450a0a
     class P,S ready
     class E problem
 ```
 
-Тримаю намір користувача окремо від стану рушія. Якщо людина натиснула паузу під час буферизації, дані, які надійшли пізніше, вже не запускають аудіо. Після кінця треку переходжу до наступного входження. Коли закінчилася лише завантажена сторінка, спершу дозавантажую чергу. Повідомляю про кінець черги, коли наступних входжень справді немає.
+I keep the user's intent separate from the engine's state. If I press Pause during buffering, the player stays paused when the data arrives. At the end of a track, I move to the next entry. If I've only reached the end of a loaded page, I extend the queue. I report the end of the queue once there are no more entries.
 
-Для shuffle по всій великій колекції мені потрібні всі ID або готовий порядок із сервера. Перемішування лише завантаженої сторінки дає іншу поведінку.
+To shuffle a large collection, I need all the entry IDs or an order from the server. Shuffling just the loaded page would limit the shuffle to that page.
 
-## 5. Зберігаю файл offline
+## 5. I save audio for offline listening
 
 ```mermaid
 flowchart TD
-    A["Користувач натискає Download"] --> D["Downloads веде завдання і прогрес"]
-    D -->|"Завантажено"| B{"Файл придатний?"}
-    D -->|"Скасовано"| C["Прибрати частковий файл"]
-    B -->|"Так"| R["Оновити індекс · готово offline"]
-    B -->|"Ні"| E["Помилка · можна повторити"]
+    A["User taps Download"] --> D["Downloads tracks the task and progress"]
+    D -->|"Finished"| B{"Is the file usable?"}
+    D -->|"Canceled"| C["Remove the partial file"]
+    B -->|"Yes"| R["Update the index · ready offline"]
+    B -->|"No"| E["Report the error and allow a retry"]
     classDef ready fill:#dcfce7,stroke:#15803d,color:#14532d
     classDef problem fill:#fee2e2,stroke:#b91c1c,color:#450a0a
     class R ready
     class E problem
 ```
 
-Після перезапуску звіряю індекс із файлами та активними завданнями. Ліміт тимчасового кешу окремий. Коли очищаю кеш, явно завантажений епізод залишається доступним. Якщо користувач видалив завантаження, прибираю і файл, і запис про його доступність.
+On restart, I check the index against the files and active tasks. I give the temporary cache its own limit so clearing it keeps files that I explicitly downloaded. When I delete a download, I remove the file and update the availability record.
 
-Далі перевіряю ці переходи через [тести модулів і їхніх стиків](testing.md).
+I check these transitions in [module and integration tests](testing.md).

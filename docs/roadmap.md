@@ -1,17 +1,17 @@
-# У якому порядку будую
+# The order I build in
 
-Спершу перевіряю важливі правила окремо. Потім з’єдную модулі й тільки тоді додаю сценарії, які залежать від мережі, файлів та iOS.
+I test the important rules in isolation first. Then I connect the modules and add the parts that depend on the network, files, and iOS.
 
-| Крок | Що роблю | Як розумію, що працює |
+| Step | What I build | How I tell it works |
 | --- | --- | --- |
-| **1. Playback** | Описую команди, чергу, стан і контракт рушія. | З тестовим рушієм можу перевірити старт, паузу, seek, наступний елемент і запізнілу відповідь. |
-| **2. Catalog** | Додаю локальні дані, сортування, пагінацію та адаптер API. | Кеш видно одразу. Оновлення доходить через базу, а зміна сортування не змішує сторінки. |
-| **3. Реальний плеєр** | З’єдную модулі, екрани, AVPlayer і HLS. | Play з колекції й Pause з плеєра керують однією сесією. На слабкій мережі бачу коректний стан. |
-| **4. Offline і прогрес** | Додаю завантаження, доступність файлів і збереження позиції. | Після перезапуску в режимі польоту можу відкрити завантажений епізод із потрібної позиції. |
-| **5. Наступні функції** | Додаю фонове керування, пошук, редагування або синхронізацію за потреби. | Для нової поведінки є власник, контракт і перевірка на стику модулів. |
+| **1. Playback** | Commands, queue, state, and the engine interface. | With a fake engine, I can check play, pause, seek, skip, and late responses. |
+| **2. Catalog** | Local data, sorting, pagination, and an API adapter. | The cache appears immediately. Fresh data arrives through the database. Changing the sort order doesn't mix pages. |
+| **3. Real playback** | Wire the modules and screens together, add AVPlayer and HLS. | Play from a collection and Pause from the player control the same session. The UI shows the right state on a weak connection. |
+| **4. Offline listening and progress** | Downloads, file availability, and saved episode positions. | After restarting in airplane mode, I can play a saved episode from the right position. |
+| **5. Later features** | Background controls, search, editing, or sync as needed. | Each new behavior has an owner, an interface, and a check where the modules meet. |
 
-Для подкастів правила відновлення позиції визначаю вже в першому кроці. Якщо обіцяю offline або фон у першому релізі, перевіряю їх на пристрої до релізу.
+For a podcast app, I decide how to resume an episode in the first step. If the first release promises offline or background playback, I check it on a device before release.
 
-Коли час переходити до оптимізації, вимірюю час до першого звуку, буферизацію й частку помилок запуску. Ліміти для мережі й кешу підбираю після цих вимірювань. Для оцінки бекенду окремо рахую пікову кількість одночасних потоків і bitrate.
+When it is time to optimize, I measure time to first sound, buffering, and playback start failures. I use those measurements to set network and cache limits. For backend capacity, I estimate peak concurrent streams and bitrate separately.
 
-[Перевірки, за якими звіряю етапи](testing.md)
+[Checks I use at each step](testing.md)
