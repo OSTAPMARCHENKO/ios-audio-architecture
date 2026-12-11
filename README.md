@@ -56,5 +56,3 @@ flowchart TD
 ## Design and verification
 
 [Playback and library flows](docs/flows.md) · [Test cases](docs/testing.md) · [Data models and API contracts](docs/data-contracts.md) · [Screen behavior](docs/product.md) · [Architecture decisions](docs/decisions.md) · [Build order](docs/roadmap.md)
-
-Design reference: [Andrey Tech’s iOS system design interview](https://www.youtube.com/watch?v=7To_oZqqWis).
